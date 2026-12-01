@@ -2,7 +2,8 @@
   "name": "BlazeRoyale.Runtime",
   "rootNamespace": "BlazeRoyale",
   "references": [
-    "Unity.InputSystem"
+    "Unity.InputSystem",
+    "UnityEngine.UI"
   ],
   "includePlatforms": [],
   "excludePlatforms": [],
