@@ -45,7 +45,8 @@ namespace BlazeRoyale
         private void Start()
         {
             _island.BuildIsland();
-            SpawnOrResetPlayer(new Vector3(0f, 0.2f, -12f));
+            float lobbyY = BRIslandGenerator.GetTerrainHeight(0f, -12f) + 0.1f;
+            SpawnOrResetPlayer(new Vector3(0f, lobbyY, -12f));
             CurrentState = GameState.Lobby;
             if (BRMobileHUD.Instance != null)
                 BRMobileHUD.Instance.SetScreenMode(GameState.Lobby);
@@ -63,7 +64,7 @@ namespace BlazeRoyale
             _matchStartTime = Time.time;
             _airdropSpawned = false;
 
-            Vector3 dropPos = new Vector3(Random.Range(-20f, 20f), 62f, Random.Range(-20f, 20f));
+            Vector3 dropPos = new Vector3(Random.Range(-20f, 20f), 64f, Random.Range(-20f, 20f));
             SpawnOrResetPlayer(dropPos);
             _player.BeginMatchDrop(dropPos);
 
@@ -83,7 +84,7 @@ namespace BlazeRoyale
             {
                 CurrentState = GameState.Playing;
                 if (BRMobileHUD.Instance != null)
-                    BRMobileHUD.Instance.ShowAnnouncement("BATTLE STARTED! ELIMINATE ENEMIES!", new Color(1f, 0.45f, 0.12f));
+                    BRMobileHUD.Instance.ShowAnnouncement("BATTLE STARTED! FIND WEAPONS & JEEPS!", new Color(1f, 0.45f, 0.12f));
             }
         }
 
@@ -122,7 +123,9 @@ namespace BlazeRoyale
             if (CurrentState == GameState.Playing && !_airdropSpawned && Time.time - _matchStartTime > 38f)
             {
                 _airdropSpawned = true;
-                Vector3 dropSpot = _safeZone.NextCenter + new Vector3(Random.Range(-12f, 12f), 0.5f, Random.Range(-12f, 12f));
+                float ax = _safeZone.NextCenter.x + Random.Range(-12f, 12f);
+                float az = _safeZone.NextCenter.z + Random.Range(-12f, 12f);
+                Vector3 dropSpot = new Vector3(ax, BRIslandGenerator.GetTerrainHeight(ax, az) + 0.65f, az);
                 BRLootPickup.Spawn(dropSpot, LootType.Weapon, WeaponType.Sniper, true);
                 if (BRMobileHUD.Instance != null)
                     BRMobileHUD.Instance.ShowAnnouncement("AIRDROP INCOMING (AWM APEX)!", new Color(1f, 0.35f, 0.2f));
@@ -149,17 +152,19 @@ namespace BlazeRoyale
             WeaponType[] wTypes = { WeaponType.AssaultRifle, WeaponType.Shotgun, WeaponType.AssaultRifle, WeaponType.Sniper };
             Color[] suitColors =
             {
-                new Color(0.75f, 0.16f, 0.16f),
-                new Color(0.18f, 0.42f, 0.78f),
-                new Color(0.45f, 0.20f, 0.68f),
-                new Color(0.22f, 0.55f, 0.32f)
+                new Color(0.55f, 0.18f, 0.16f),
+                new Color(0.18f, 0.34f, 0.56f),
+                new Color(0.36f, 0.22f, 0.48f),
+                new Color(0.24f, 0.44f, 0.26f)
             };
 
             for (int i = 0; i < count; i++)
             {
                 float angle = (i / (float)count) * Mathf.PI * 2f;
                 float dist = Random.Range(28f, 84f);
-                Vector3 pos = new Vector3(Mathf.Cos(angle) * dist, 1.5f, Mathf.Sin(angle) * dist);
+                float bx = Mathf.Cos(angle) * dist;
+                float bz = Mathf.Sin(angle) * dist;
+                Vector3 pos = new Vector3(bx, BRIslandGenerator.GetTerrainHeight(bx, bz) + 0.3f, bz);
 
                 GameObject botGo = new GameObject("Bot_" + i);
                 botGo.transform.position = pos;
@@ -179,6 +184,11 @@ namespace BlazeRoyale
             {
                 if (BRLootPickup.AllPickups[i] != null)
                     Destroy(BRLootPickup.AllPickups[i].gameObject);
+            }
+            for (int i = BRVehicle.AllVehicles.Count - 1; i >= 0; i--)
+            {
+                if (BRVehicle.AllVehicles[i] != null)
+                    Destroy(BRVehicle.AllVehicles[i].gameObject);
             }
         }
     }

@@ -10,8 +10,8 @@ PlayerSettings:
   projectName: BlazeRoyale
   organizationId: 
   defaultScreenOrientation: 3
-  bundleVersion: 0.1.0
-  AndroidBundleVersionCode: 1
+  bundleVersion: 0.2.0
+  AndroidBundleVersionCode: 2
   AndroidMinSdkVersion: 26
   AndroidTargetSdkVersion: 0
   AndroidPreferredInstallLocation: 1

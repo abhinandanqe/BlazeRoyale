@@ -14,10 +14,7 @@ namespace BlazeRoyale
 
         private RectTransform _bg;
 
-        private void Awake()
-        {
-            _bg = GetComponent<RectTransform>();
-        }
+        private void Awake() => _bg = GetComponent<RectTransform>();
 
         public void OnPointerDown(PointerEventData eventData) => OnDrag(eventData);
 
@@ -43,10 +40,7 @@ namespace BlazeRoyale
     {
         private Vector2 _lastPos;
 
-        public void OnPointerDown(PointerEventData eventData)
-        {
-            _lastPos = eventData.position;
-        }
+        public void OnPointerDown(PointerEventData eventData) => _lastPos = eventData.position;
 
         public void OnDrag(PointerEventData eventData)
         {
@@ -95,6 +89,9 @@ namespace BlazeRoyale
         private Text _zoneWarnText;
         private Text _endTitleText;
         private Text _endStatsText;
+        private Button _vehicleBtn;
+        private Text _vehicleBtnText;
+        private Text _speedText;
 
         private Image _hpFill;
         private Image _armorFill;
@@ -103,7 +100,6 @@ namespace BlazeRoyale
         private Image _progressFill;
         private GameObject _progressRoot;
 
-        // Minimap elements
         private RectTransform _mapPlayerDot;
         private RectTransform _mapSafeCircle;
         private RectTransform _mapNextCircle;
@@ -157,18 +153,18 @@ namespace BlazeRoyale
 
         private void BuildLobby(Transform parent)
         {
-            _lobbyPanel = CreatePanel("LobbyPanel", parent, new Color(0.03f, 0.05f, 0.09f, 0.45f));
+            _lobbyPanel = CreatePanel("LobbyPanel", parent, new Color(0.03f, 0.05f, 0.09f, 0.42f));
 
             Text title = CreateText("Title", _lobbyPanel.transform, "BLAZE ROYALE", 88, new Color(1f, 0.72f, 0.14f), TextAnchor.MiddleLeft);
             SetRect(title.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(90f, -150f), new Vector2(820f, 120f));
 
-            Text sub = CreateText("SubTitle", _lobbyPanel.transform, "20-PLAYER ISLAND SURVIVAL  |  MOBILE 120 FPS", 30, new Color(0.78f, 0.90f, 1f), TextAnchor.MiddleLeft);
-            SetRect(sub.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(94f, -230f), new Vector2(860f, 54f));
+            Text sub = CreateText("SubTitle", _lobbyPanel.transform, "OPEN-WORLD 3D ISLAND  |  VEHICLES & 20 PLAYERS", 30, new Color(0.78f, 0.90f, 1f), TextAnchor.MiddleLeft);
+            SetRect(sub.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(94f, -230f), new Vector2(880f, 54f));
 
             Text features = CreateText("Features", _lobbyPanel.transform,
-                "• Parachute Drop Anywhere on Island\n• M4 Blaze AR, M1887 Shotgun & AWM Sniper\n• Tactical Gloo Walls & Explosive Barrels\n• Shrinking Blue Zone & Air Drops",
-                28, Color.white, TextAnchor.UpperLeft);
-            SetRect(features.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(94f, -40f), new Vector2(760f, 240f));
+                "• Sculpted 3D Terrain, Hills, Roads & Enterable Buildings\n• Drivable Tactical Off-Road Jeeps\n• Articulated 3D Characters, M4 / M1887 / AWM Weapons\n• Gloo Walls, Explosive Barrels, Airdrop & Shrinking Zone",
+                27, Color.white, TextAnchor.UpperLeft);
+            SetRect(features.rectTransform, new Vector2(0f, 0.5f), new Vector2(0f, 0.5f), new Vector2(94f, -40f), new Vector2(820f, 240f));
 
             Button startBtn = CreateButton("StartMatchBtn", _lobbyPanel.transform, "DROP IN (PLAY)", 40, new Color(1f, 0.52f, 0.08f), Color.white, () =>
             {
@@ -181,12 +177,10 @@ namespace BlazeRoyale
         {
             _hudPanel = CreatePanel("InGameHUD", parent, Color.clear);
 
-            // Right-half touch look pad (behind buttons)
             GameObject lookPadGo = CreatePanel("LookPad", _hudPanel.transform, new Color(0f, 0f, 0f, 0f));
             SetRect(lookPadGo.GetComponent<RectTransform>(), new Vector2(0.38f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero, true);
             lookPadGo.AddComponent<BRLookPad>();
 
-            // Scope overlay (hidden unless ADS with Sniper)
             GameObject scopeGo = CreatePanel("ScopeOverlay", _hudPanel.transform, new Color(0f, 0f, 0f, 0.28f));
             _scopeOverlay = scopeGo.GetComponent<Image>();
             _scopeOverlay.raycastTarget = false;
@@ -236,7 +230,6 @@ namespace BlazeRoyale
                 _mapEnemyBlips.Add(brt);
             }
 
-            // Zone Timer under minimap
             _zoneTimerText = CreateText("ZoneTimer", _hudPanel.transform, "ZONE 00:28", 24, new Color(0.45f, 0.88f, 1f), TextAnchor.MiddleCenter);
             SetRect(_zoneTimerText.rectTransform, new Vector2(0f, 1f), new Vector2(0f, 1f), new Vector2(150f, -290f), new Vector2(230f, 38f));
 
@@ -273,6 +266,11 @@ namespace BlazeRoyale
             SetRect(_zoneWarnText.rectTransform, new Vector2(0.5f, 1f), new Vector2(0.5f, 1f), new Vector2(0f, -165f), new Vector2(500f, 50f));
             _zoneWarnText.gameObject.SetActive(false);
 
+            _speedText = CreateText("SpeedText", _hudPanel.transform, "", 34, new Color(0.35f, 0.95f, 0.65f), TextAnchor.MiddleCenter);
+            _speedText.raycastTarget = false;
+            SetRect(_speedText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 240f), new Vector2(280f, 50f));
+            _speedText.gameObject.SetActive(false);
+
             // Reload / Heal Progress Bar
             _progressRoot = CreatePanel("ProgressRoot", _hudPanel.transform, new Color(0f, 0f, 0f, 0.7f));
             SetRect(_progressRoot.GetComponent<RectTransform>(), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0f, -92f), new Vector2(260f, 34f));
@@ -298,7 +296,6 @@ namespace BlazeRoyale
             _hpText = CreateText("HpText", hpBg.transform, "200 / 200", 22, Color.white, TextAnchor.MiddleCenter);
             SetRect(_hpText.rectTransform, new Vector2(0f, 0f), new Vector2(1f, 1f), Vector2.zero, Vector2.zero, true);
 
-            // Weapon Slots 1 & 2
             Button slot1 = CreateButton("Slot1", _hudPanel.transform, "1: M4 BLAZE", 22, new Color(0.12f, 0.16f, 0.22f, 0.88f), Color.white, () =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.SelectSlot(0);
@@ -316,7 +313,6 @@ namespace BlazeRoyale
             _ammoMainText = CreateText("AmmoMain", _hudPanel.transform, "30 / 90", 30, new Color(1f, 0.88f, 0.28f), TextAnchor.MiddleCenter);
             SetRect(_ammoMainText.rectTransform, new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 182f), new Vector2(260f, 40f));
 
-            // Medkit & Gloo Wall Buttons (Left of HP bar)
             Button medBtn = CreateButton("MedkitBtn", _hudPanel.transform, "MED\n(2)", 22, new Color(0.12f, 0.55f, 0.25f, 0.9f), Color.white, () =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.TriggerMedkit();
@@ -330,6 +326,15 @@ namespace BlazeRoyale
             });
             SetRect(glooBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(310f, 92f), new Vector2(105f, 105f));
             _glooText = glooBtn.GetComponentInChildren<Text>();
+
+            // Vehicle Drive / Exit Button (appears near a Jeep or when driving)
+            _vehicleBtn = CreateButton("VehicleBtn", _hudPanel.transform, "DRIVE JEEP", 24, new Color(0.95f, 0.58f, 0.12f, 0.95f), Color.white, () =>
+            {
+                if (BRPlayerController.Instance != null) BRPlayerController.Instance.ToggleVehicle();
+            });
+            SetRect(_vehicleBtn.GetComponent<RectTransform>(), new Vector2(0.5f, 0f), new Vector2(0.5f, 0f), new Vector2(0f, 295f), new Vector2(240f, 70f));
+            _vehicleBtnText = _vehicleBtn.GetComponentInChildren<Text>();
+            _vehicleBtn.gameObject.SetActive(false);
 
             // Left Virtual Joystick
             GameObject joyBg = CreatePanel("JoystickBg", _hudPanel.transform, new Color(1f, 1f, 1f, 0.16f));
@@ -346,42 +351,36 @@ namespace BlazeRoyale
             _joystick = joyBg.AddComponent<BRVirtualJoystick>();
             _joystick.handle = joyKnob.GetComponent<RectTransform>();
 
-            // Left Secondary Fire Button (Free Fire signature!)
             GameObject leftFire = CreateHoldButton("LeftFireBtn", _hudPanel.transform, "FIRE", 24, new Color(0.95f, 0.35f, 0.15f, 0.85f), holding =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.SetFiring(holding);
             });
             SetRect(leftFire.GetComponent<RectTransform>(), new Vector2(0f, 0f), new Vector2(0f, 0f), new Vector2(130f, 385f), new Vector2(115f, 115f));
 
-            // Right Primary Fire Button
             GameObject rightFire = CreateHoldButton("RightFireBtn", _hudPanel.transform, "FIRE", 32, new Color(1f, 0.28f, 0.12f, 0.92f), holding =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.SetFiring(holding);
             });
             SetRect(rightFire.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-190f, 210f), new Vector2(170f, 170f));
 
-            // Scope / ADS Button
             Button adsBtn = CreateButton("AdsBtn", _hudPanel.transform, "SCOPE", 22, new Color(0.14f, 0.22f, 0.34f, 0.9f), Color.white, () =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.ToggleADS();
             });
             SetRect(adsBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-120f, 405f), new Vector2(110f, 110f));
 
-            // Jump Button
             Button jumpBtn = CreateButton("JumpBtn", _hudPanel.transform, "JUMP", 22, new Color(0.18f, 0.22f, 0.28f, 0.88f), Color.white, () =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.TriggerJump();
             });
             SetRect(jumpBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-265f, 380f), new Vector2(100f, 100f));
 
-            // Crouch Button
             Button crouchBtn = CreateButton("CrouchBtn", _hudPanel.transform, "CROUCH", 19, new Color(0.18f, 0.22f, 0.28f, 0.88f), Color.white, () =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.ToggleCrouch();
             });
             SetRect(crouchBtn.GetComponent<RectTransform>(), new Vector2(1f, 0f), new Vector2(1f, 0f), new Vector2(-375f, 250f), new Vector2(96f, 96f));
 
-            // Reload Button
             Button reloadBtn = CreateButton("ReloadBtn", _hudPanel.transform, "RELOAD", 20, new Color(0.18f, 0.22f, 0.28f, 0.88f), Color.white, () =>
             {
                 if (BRPlayerController.Instance != null) BRPlayerController.Instance.TriggerReload();
@@ -408,6 +407,11 @@ namespace BlazeRoyale
 
         public void SetScreenMode(GameState state)
         {
+            if (state == GameState.ParachuteDrop)
+            {
+                _killFeedLines.Clear();
+                if (_killFeedText != null) _killFeedText.text = "";
+            }
             if (_lobbyPanel != null) _lobbyPanel.SetActive(state == GameState.Lobby);
             if (_hudPanel != null) _hudPanel.SetActive(state == GameState.ParachuteDrop || state == GameState.Playing);
             if (_endPanel != null) _endPanel.SetActive(state == GameState.Victory || state == GameState.Defeat);
@@ -468,7 +472,6 @@ namespace BlazeRoyale
             if (gm.CurrentState != GameState.ParachuteDrop && gm.CurrentState != GameState.Playing)
                 return;
 
-            // Update HUD values
             _aliveText.text = "ALIVE " + gm.AliveCount;
             _killsText.text = "KILLS " + gm.PlayerKills;
 
@@ -476,7 +479,6 @@ namespace BlazeRoyale
             _hpFill.rectTransform.anchorMax = new Vector2(hpFrac, 1f);
             _hpFill.color = hpFrac < 0.3f ? new Color(0.95f, 0.22f, 0.2f) : new Color(0.18f, 0.85f, 0.35f);
             _hpText.text = $"{Mathf.CeilToInt(player.health)} / {Mathf.RoundToInt(player.maxHealth)}";
-
             _armorFill.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(player.armor / player.maxArmor), 1f);
 
             WeaponInstance w0 = player.Slots[0];
@@ -487,10 +489,27 @@ namespace BlazeRoyale
             _medkitText.text = $"MED\n({player.medkits})";
             _glooText.text = $"GLOO\n({player.glooWalls})";
 
+            // Vehicle button & speed display
+            if (_vehicleBtn != null)
+            {
+                bool showVeh = !player.IsParachuting && (player.IsDriving || player.NearbyVehicle != null);
+                _vehicleBtn.gameObject.SetActive(showVeh);
+                if (showVeh)
+                    _vehicleBtnText.text = player.IsDriving ? "EXIT JEEP" : "DRIVE JEEP";
+            }
+            if (_speedText != null)
+            {
+                _speedText.gameObject.SetActive(player.IsDriving);
+                if (player.IsDriving)
+                {
+                    int kmh = Mathf.RoundToInt(Mathf.Abs(player.CurrentVehicle.CurrentSpeed) * 3.6f);
+                    _speedText.text = $"{kmh} KM/H";
+                }
+            }
+
             if (_scopeOverlay != null)
                 _scopeOverlay.gameObject.SetActive(player.IsADS && player.CurrentWeapon.stats.type == WeaponType.Sniper);
 
-            // Progress bar (Reload or Heal)
             if (player.IsReloading || player.IsHealing)
             {
                 _progressRoot.SetActive(true);
@@ -504,7 +523,6 @@ namespace BlazeRoyale
                 _progressRoot.SetActive(false);
             }
 
-            // Zone Timer & Warning
             if (BRSafeZone.Instance != null)
             {
                 BRSafeZone z = BRSafeZone.Instance;
@@ -519,7 +537,6 @@ namespace BlazeRoyale
                 UpdateMinimap(player, z);
             }
 
-            // Timers
             if (_announceTimer > 0f)
             {
                 _announceTimer -= Time.deltaTime;

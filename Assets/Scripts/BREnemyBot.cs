@@ -44,7 +44,7 @@ namespace BlazeRoyale
 
             _visual = gameObject.AddComponent<BRCharacterVisual>();
             _visual.BuildRig(false, suitColor, _weapon.accentColor, true);
-            _visual.SetWeaponAccent(_weapon.accentColor);
+            _visual.SetWeaponAccent(_weapon.accentColor, weaponType);
 
             BuildFloatingHpBar();
             PickNewPatrolPoint();
@@ -81,7 +81,7 @@ namespace BlazeRoyale
             IDamageable target = AcquireTarget(out Vector3 targetPos, out float dist);
 
             Vector3 moveDir = Vector3.zero;
-            bool engaging = target != null && dist < 52f && HasLineOfSight(targetPos);
+            bool engaging = target != null && dist < 56f && HasLineOfSight(targetPos);
 
             if (BRSafeZone.Instance != null && !BRSafeZone.Instance.IsInsideZone(transform.position))
             {
@@ -134,12 +134,12 @@ namespace BlazeRoyale
                     transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.LookRotation(moveDir), dt * 6f);
             }
 
-            if (_cc.isGrounded && _velocity.y < 0f) _velocity.y = -2f;
+            if (_cc.isGrounded && _velocity.y < 0f) _velocity.y = -2.5f;
             _velocity.y -= 20f * dt;
 
             float speed = engaging ? 4.4f : 4.8f;
             _cc.Move((moveDir * speed + Vector3.up * _velocity.y) * dt);
-            _visual.Animate(moveDir.magnitude, false, _cc.isGrounded, dt);
+            _visual.Animate(moveDir.magnitude, false, _cc.isGrounded, dt, 0f);
 
             if (_hpBarRoot != null && Camera.main != null)
             {
@@ -151,7 +151,7 @@ namespace BlazeRoyale
         private IDamageable AcquireTarget(out Vector3 pos, out float dist)
         {
             IDamageable best = null;
-            float bestDist = 60f;
+            float bestDist = 64f;
             pos = Vector3.zero;
 
             BRPlayerController player = BRPlayerController.Instance;
@@ -166,7 +166,6 @@ namespace BlazeRoyale
                 }
             }
 
-            // Bots also fight each other for authentic Battle Royale action!
             for (int i = 0; i < AllBots.Count; i++)
             {
                 BREnemyBot other = AllBots[i];
@@ -207,7 +206,6 @@ namespace BlazeRoyale
             Vector3 muzzle = _visual.MuzzlePoint != null ? _visual.MuzzlePoint.position : transform.position + Vector3.up * 1.35f;
             Vector3 aimDir = (targetPos - muzzle).normalized;
 
-            // Tuned bot spread so mobile battles feel exciting & fair
             WeaponStats botStats = _weapon;
             botStats.damage *= 0.42f;
             botStats.spreadAngle = Mathf.Max(_weapon.spreadAngle, 5.2f);
@@ -227,7 +225,9 @@ namespace BlazeRoyale
             Vector3 center = BRSafeZone.Instance != null ? BRSafeZone.Instance.Center : Vector3.zero;
             float rad = BRSafeZone.Instance != null ? Mathf.Min(85f, BRSafeZone.Instance.CurrentRadius * 0.78f) : 70f;
             Vector2 rnd = Random.insideUnitCircle * rad;
-            _patrolTarget = new Vector3(center.x + rnd.x, 1f, center.z + rnd.y);
+            float px = center.x + rnd.x;
+            float pz = center.z + rnd.y;
+            _patrolTarget = new Vector3(px, BRIslandGenerator.GetTerrainHeight(px, pz) + 0.2f, pz);
         }
 
         public void TakeDamage(float amount, bool isHeadshot, string attackerName, Vector3 hitPoint)
@@ -247,7 +247,6 @@ namespace BlazeRoyale
                 if (BRGameManager.Instance != null)
                     BRGameManager.Instance.RegisterElimination(attackerName, botName, _weapon.displayName, isHeadshot);
 
-                // Drop loot crate
                 Vector3 dropPos = transform.position + Vector3.up * 0.2f;
                 BRLootPickup.Spawn(dropPos, LootType.Medkit);
                 BRLootPickup.Spawn(dropPos + Vector3.right * 0.9f, LootType.GlooWall);

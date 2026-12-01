@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -24,6 +23,9 @@ namespace BlazeRoyale
         public bool IsCrouching { get; private set; }
         public bool IsReloading { get; private set; }
         public bool IsHealing { get; private set; }
+        public bool IsDriving => CurrentVehicle != null;
+        public BRVehicle CurrentVehicle { get; private set; }
+        public BRVehicle NearbyVehicle { get; private set; }
         public float ReloadProgress { get; private set; }
         public float HealProgress { get; private set; }
         public float Sensitivity { get; set; } = 0.24f;
@@ -43,10 +45,8 @@ namespace BlazeRoyale
         private float _zoneTick;
         private float _cameraShake;
 
-        // Touch + Input state
         private Vector2 _touchMove;
         private bool _touchFire;
-        private Vector3 _lastCamDir = Vector3.forward;
 
         private void Awake()
         {
@@ -57,18 +57,25 @@ namespace BlazeRoyale
             _cc.center = new Vector3(0f, 0.95f, 0f);
 
             _visual = gameObject.AddComponent<BRCharacterVisual>();
-            _visual.BuildRig(true, new Color(0.95f, 0.48f, 0.12f), new Color(1f, 0.82f, 0.2f), false);
+            _visual.BuildRig(true, new Color(0.28f, 0.42f, 0.28f), new Color(1f, 0.78f, 0.2f), false);
 
             Slots = new WeaponInstance[2];
             Slots[0] = new WeaponInstance(WeaponType.AssaultRifle);
             Slots[1] = new WeaponInstance(WeaponType.Shotgun);
             ActiveSlot = 0;
-            _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor);
+            _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor, CurrentWeapon.stats.type);
         }
 
         public void BeginMatchDrop(Vector3 dropStart)
         {
             _cam = Camera.main;
+            if (CurrentVehicle != null)
+            {
+                CurrentVehicle.SetDriver(false);
+                CurrentVehicle = null;
+            }
+            if (_visual.BodyPivot != null) _visual.BodyPivot.gameObject.SetActive(true);
+
             health = maxHealth;
             armor = 60f;
             medkits = 2;
@@ -90,7 +97,7 @@ namespace BlazeRoyale
 
             IsParachuting = true;
             _visual.SetParachuteActive(true);
-            _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor);
+            _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor, CurrentWeapon.stats.type);
         }
 
         public void SetMoveInput(Vector2 move) => _touchMove = Vector2.ClampMagnitude(move, 1f);
@@ -103,19 +110,19 @@ namespace BlazeRoyale
         public void SetFiring(bool firing) => _touchFire = firing;
         public void ToggleADS()
         {
-            if (IsParachuting) return;
+            if (IsParachuting || IsDriving) return;
             IsADS = !IsADS;
         }
         public void ToggleCrouch()
         {
-            if (IsParachuting) return;
+            if (IsParachuting || IsDriving) return;
             IsCrouching = !IsCrouching;
         }
         public void TriggerJump()
         {
+            if (IsDriving) return;
             if (IsParachuting)
             {
-                // Dive faster!
                 _velocity.y = -24f;
                 return;
             }
@@ -127,7 +134,7 @@ namespace BlazeRoyale
         }
         public void TriggerReload()
         {
-            if (IsParachuting || IsReloading) return;
+            if (IsParachuting || IsReloading || IsDriving) return;
             WeaponInstance w = CurrentWeapon;
             if (w.magAmmo >= w.stats.magSize || w.reserveAmmo <= 0) return;
             IsHealing = false;
@@ -137,7 +144,7 @@ namespace BlazeRoyale
         }
         public void TriggerMedkit()
         {
-            if (IsParachuting || IsHealing || medkits <= 0 || health >= maxHealth) return;
+            if (IsParachuting || IsHealing || IsDriving || medkits <= 0 || health >= maxHealth) return;
             IsReloading = false;
             IsADS = false;
             IsHealing = true;
@@ -145,7 +152,7 @@ namespace BlazeRoyale
         }
         public void TriggerGlooWall()
         {
-            if (IsParachuting || glooWalls <= 0) return;
+            if (IsParachuting || IsDriving || glooWalls <= 0) return;
             glooWalls--;
             BRWeaponSystem.SpawnGlooWall(transform.position, Quaternion.Euler(0f, _yaw, 0f) * Vector3.forward);
         }
@@ -155,7 +162,31 @@ namespace BlazeRoyale
             ActiveSlot = idx;
             IsReloading = false;
             IsADS = false;
-            _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor);
+            _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor, CurrentWeapon.stats.type);
+        }
+
+        public void ToggleVehicle()
+        {
+            if (IsParachuting) return;
+            if (CurrentVehicle != null)
+            {
+                Vector3 exitPos = CurrentVehicle.transform.position - CurrentVehicle.transform.right * 2.4f + Vector3.up * 0.6f;
+                CurrentVehicle.SetDriver(false);
+                CurrentVehicle = null;
+                transform.position = exitPos;
+                _cc.enabled = true;
+                if (_visual.BodyPivot != null) _visual.BodyPivot.gameObject.SetActive(true);
+            }
+            else if (NearbyVehicle != null)
+            {
+                IsADS = false;
+                IsReloading = false;
+                IsHealing = false;
+                CurrentVehicle = NearbyVehicle;
+                CurrentVehicle.SetDriver(true);
+                _cc.enabled = false;
+                if (_visual.BodyPivot != null) _visual.BodyPivot.gameObject.SetActive(false);
+            }
         }
 
         private void Update()
@@ -180,12 +211,40 @@ namespace BlazeRoyale
                 return;
             }
 
+            if (IsDriving)
+            {
+                CurrentVehicle.DriveStep(_touchMove, dt);
+                transform.position = CurrentVehicle.transform.position + Vector3.up * 0.8f;
+                _yaw = Mathf.LerpAngle(_yaw, CurrentVehicle.transform.eulerAngles.y, dt * 3.5f);
+                CheckSafeZone(dt);
+                UpdateCamera(dt);
+                return;
+            }
+
+            UpdateNearbyVehicle();
             UpdateMovement(dt);
             UpdateReloadAndHeal(dt);
             UpdateShooting(dt);
             CheckPickups();
             CheckSafeZone(dt);
             UpdateCamera(dt);
+        }
+
+        private void UpdateNearbyVehicle()
+        {
+            NearbyVehicle = null;
+            float bestSq = 22f;
+            for (int i = 0; i < BRVehicle.AllVehicles.Count; i++)
+            {
+                BRVehicle v = BRVehicle.AllVehicles[i];
+                if (v == null) continue;
+                float sq = (v.transform.position - transform.position).sqrMagnitude;
+                if (sq < bestSq)
+                {
+                    bestSq = sq;
+                    NearbyVehicle = v;
+                }
+            }
         }
 
         private void ReadKeyboardMouseFallback()
@@ -206,6 +265,7 @@ namespace BlazeRoyale
                 if (kb.rKey.wasPressedThisFrame) TriggerReload();
                 if (kb.fKey.wasPressedThisFrame) TriggerMedkit();
                 if (kb.qKey.wasPressedThisFrame) TriggerGlooWall();
+                if (kb.eKey.wasPressedThisFrame) ToggleVehicle();
                 if (kb.digit1Key.wasPressedThisFrame) SelectSlot(0);
                 if (kb.digit2Key.wasPressedThisFrame) SelectSlot(1);
             }
@@ -233,9 +293,10 @@ namespace BlazeRoyale
 
             _cc.Move((glide + Vector3.up * _velocity.y) * dt);
             transform.rotation = Quaternion.Euler(0f, _yaw, 0f);
-            _visual.Animate(0.1f, false, false, dt);
+            _visual.Animate(0.1f, false, false, dt, 0f);
 
-            if (_cc.isGrounded || transform.position.y < 1.2f)
+            float groundH = BRIslandGenerator.GetTerrainHeight(transform.position.x, transform.position.z);
+            if (_cc.isGrounded || transform.position.y <= groundH + 0.6f)
             {
                 IsParachuting = false;
                 _visual.SetParachuteActive(false);
@@ -261,7 +322,7 @@ namespace BlazeRoyale
 
             _cc.Move((horiz + Vector3.up * _velocity.y) * dt);
             transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, _yaw, 0f), dt * 16f);
-            _visual.Animate(mag, IsCrouching, _cc.isGrounded, dt);
+            _visual.Animate(mag, IsCrouching, _cc.isGrounded, dt, _pitch);
         }
 
         private void UpdateReloadAndHeal(float dt)
@@ -317,7 +378,6 @@ namespace BlazeRoyale
             Vector3 rayOrigin = _cam != null ? _cam.transform.position : transform.position + Vector3.up * 1.55f;
             Vector3 rayDir = _cam != null ? _cam.transform.forward : transform.forward;
 
-            // Gentle Free Fire mobile aim assist within 4.5 deg cone
             BREnemyBot assistTarget = FindAimAssistTarget(rayOrigin, rayDir, w.stats.range);
             if (assistTarget != null && assistTarget.AimTarget != null)
             {
@@ -350,7 +410,7 @@ namespace BlazeRoyale
         private BREnemyBot FindAimAssistTarget(Vector3 origin, Vector3 dir, float range)
         {
             BREnemyBot best = null;
-            float bestDot = 0.996f; // ~5 degrees cone
+            float bestDot = 0.996f;
             for (int i = 0; i < BREnemyBot.AllBots.Count; i++)
             {
                 BREnemyBot b = BREnemyBot.AllBots[i];
@@ -395,7 +455,7 @@ namespace BlazeRoyale
                         break;
                     case LootType.Weapon:
                         Slots[ActiveSlot] = new WeaponInstance(item.weaponType);
-                        _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor);
+                        _visual.SetWeaponAccent(CurrentWeapon.stats.accentColor, CurrentWeapon.stats.type);
                         if (BRMobileHUD.Instance != null)
                             BRMobileHUD.Instance.ShowAnnouncement("EQUIPPED " + CurrentWeapon.stats.displayName, CurrentWeapon.stats.accentColor);
                         picked = true;
@@ -450,8 +510,8 @@ namespace BlazeRoyale
         {
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
-            float t = Time.time * 0.4f;
-            Vector3 p = transform.position + new Vector3(Mathf.Sin(t) * 3.4f, 1.55f, Mathf.Cos(t) * 3.4f);
+            float t = Time.time * 0.35f;
+            Vector3 p = transform.position + new Vector3(Mathf.Sin(t) * 3.5f, 1.55f, Mathf.Cos(t) * 3.5f);
             _cam.transform.position = p;
             _cam.transform.LookAt(transform.position + Vector3.up * 1.15f);
             _cam.fieldOfView = 50f;
@@ -462,17 +522,17 @@ namespace BlazeRoyale
             if (_cam == null) _cam = Camera.main;
             if (_cam == null) return;
 
-            float targetFov = IsParachuting ? 72f : (IsADS ? CurrentWeapon.stats.adsFov : 62f);
+            float targetFov = IsDriving ? 70f : (IsParachuting ? 72f : (IsADS ? CurrentWeapon.stats.adsFov : 62f));
             _cam.fieldOfView = Mathf.Lerp(_cam.fieldOfView, targetFov, dt * 12f);
 
             Quaternion rot = Quaternion.Euler(_pitch - _recoilPitch, _yaw, 0f);
-            float dist = IsParachuting ? 6.8f : (IsADS ? 1.85f : 3.9f);
-            Vector3 pivot = transform.position + Vector3.up * (IsCrouching ? 1.15f : 1.55f) + rot * new Vector3(IsADS ? 0.55f : 0.42f, 0f, 0f);
+            float dist = IsDriving ? 7.2f : (IsParachuting ? 6.8f : (IsADS ? 1.85f : 3.9f));
+            Vector3 pivot = transform.position + Vector3.up * (IsDriving ? 1.8f : (IsCrouching ? 1.15f : 1.55f)) + rot * new Vector3(IsDriving ? 0f : (IsADS ? 0.55f : 0.42f), 0f, 0f);
             Vector3 desired = pivot - rot * Vector3.forward * dist;
 
             if (Physics.Linecast(pivot, desired, out RaycastHit hit, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (!hit.collider.transform.IsChildOf(transform))
+                if (!hit.collider.transform.IsChildOf(transform) && (CurrentVehicle == null || !hit.collider.transform.IsChildOf(CurrentVehicle.transform)))
                     desired = hit.point + hit.normal * 0.25f;
             }
 
@@ -482,7 +542,6 @@ namespace BlazeRoyale
 
             _cam.transform.position = Vector3.Lerp(_cam.transform.position, desired, dt * 22f);
             _cam.transform.rotation = rot;
-            _lastCamDir = _cam.transform.forward;
         }
     }
 }
